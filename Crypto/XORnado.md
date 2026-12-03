@@ -1,16 +1,21 @@
-# XORnado – (Crypto)
+# XORnado – (Crypto / Reverse Engineering)
+
+> **Note:** For the generalized theoretical guide, attack scripts, and mathematical analysis of repeating-key XOR, see [01-Cryptography/02-XOR-and-Byte-Manipulation.md](../01-Cryptography/02-XOR-and-Byte-Manipulation.md) and [04-Reverse-Engineering/02-Static-Analysis-and-Decompilation.md](../04-Reverse-Engineering/02-Static-Analysis-and-Decompilation.md).
+
+---
 
 ## Challenge Description
 > *"Something is happening again and again..... and again"*  
-Category: Cryptography  
-Idea: XOR Decryption  
+- **Category:** Cryptography & Reverse Engineering  
+- **Core Concept:** Repeating-key XOR Decryption  
+- **Author:** Vedavalli ([cybersorceresspixie@gmail.com](mailto:cybersorceresspixie@gmail.com))
 
-We are given a binary and asked to recover the correct password/flag. The hint suggests a repeating operation → most likely **XOR with a repeating key**.
+We are given a compiled binary and asked to recover the correct password/flag. The hint suggests a repeating operation $\rightarrow$ **XOR with a repeating key**.
 
 ---
 
 ## Binary Analysis
-Decompiling the binary in **Binary Ninja** revealed the following key code section:
+Decompiling the binary in **Binary Ninja** revealed the following key code section inside the string verification function:
 
 ```c
 __builtin_strncpy(&var_4e, "womp", 6);
@@ -24,44 +29,48 @@ while (var_5c < strlen(rax_2)) {
 }
 ```
 
-### Key observations:
+### Key Observations:
+1. The 4-character string `"womp"` is copied into memory (`var_4e`).
+2. In the loop, every character of the input is XORed with a character from `"womp"`.
+3. The bitwise expression `((temp1_1 + rdx_2) & 3)` is the compiler's optimization for `var_5c % 4`. This ensures that the key repeats in cycles of 4 bytes.
+4. **Conclusion:** The encryption scheme is a repeating-key XOR with key = `"womp"`.
 
-The string "womp" is copied into memory (var_4e).
-In the loop, every character of the input is XORed with a character from "womp".
-The expression & 3 ensures that the key repeats in cycles of 4.
+---
 
-This confirms the encryption scheme is repeating-key XOR with key = "womp".
+## Exploitation Approach
+1. **Identify Encryption:** Decompiled binary showed XOR with key `"womp"`.
+2. **Confirm Repetition:** The key cycles every 4 bytes.
+3. **Decrypt Ciphertext:** XOR the ciphertext against `"womp"` to reveal the plaintext flag.
 
+---
 
-### Approach
+## Solution Scripts
 
-Identify encryption: Decompiled binary showed XOR with key "womp".
-Confirm repetition: Key repeats every 4 bytes.
-Decrypt ciphertext: XOR the given ciphertext against "womp" to reveal the plaintext/flag.
-
-### Solution Script
-
-1. A simple Python script can recover the plaintext:
+### 1. Python Solver
 ```python
-cipher = bytes.fromhex("PUT_CIPHERTEXT_HERE")  # Replace with given data
+#!/usr/bin/env python3
+cipher = bytes.fromhex("PUT_CIPHERTEXT_HERE")  # Replace with extracted challenge bytes
 key = b"womp"
 
 plain = bytes([c ^ key[i % len(key)] for i, c in enumerate(cipher)])
 print(plain.decode(errors="ignore"))
 ```
 
-2. Alternatively, CyberChef can be used:
-Load the ciphertext
-Apply "From Hex"
-Apply "XOR" with key = womp (set to repeat)
+### 2. CyberChef Recipe
+1. Load the raw ciphertext.
+2. Add operation: **From Hex**.
+3. Add operation: **XOR** with key `womp` (UTF-8, set to repeating).
 
-### Final Flag
-> flag{x0r_repeats_until_you_stop_it}
+---
 
-### Lessons Learned
+## Final Flag
+```text
+flag{x0r_repeats_until_you_stop_it}
+```
 
-XOR with repeating keys is a classic CTF crypto challenge.
+---
 
-Binary analysis tools like Binary Ninja or Ghidra make it easier to extract the key.
-
-Once the key is known, decryption is straightforward with scripting or CyberChef.
+## Lessons Learned
+- XOR with repeating keys is a classic CTF crypto trope that mirrors real-world malware obfuscation.
+- Binary analysis tools like Binary Ninja, Ghidra, and IDA make extracting hardcoded keys straightforward.
+- Recognizing compiler idioms (such as `& 3` for `% 4`) speeds up reverse engineering.
